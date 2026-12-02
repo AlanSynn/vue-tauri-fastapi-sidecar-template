@@ -97,9 +97,15 @@ def update_level(old: str, new: str) -> str:
     return "patch"
 
 
+TABLE_ROW_RE = re.compile(r"\[([^\]]+)\]\(https?://[^)]+\)\s*\|\s*`?v?([0-9][0-9A-Za-z.\-+]*)`?\s*\|\s*`?v?([0-9][0-9A-Za-z.\-+]*)`?", re.I)
+
+
 def parse_updates(title: str, body: str) -> list[tuple[str, str, str]]:
+    """(from, to, level) pairs: single updates read 'Bumps X from A to B', grouped updates use a markdown table."""
     summary = body.split("<details>", 1)[0]
-    return [(a, b, update_level(a, b)) for a, b in FROM_TO_RE.findall(title + "\n" + summary)]
+    pairs = [(a, b, update_level(a, b)) for a, b in FROM_TO_RE.findall(title + "\n" + summary)]
+    pairs += [(a, b, update_level(a, b)) for _, a, b in TABLE_ROW_RE.findall(title + "\n" + summary)]
+    return pairs
 
 
 def package_names(pr: dict) -> set[str]:
@@ -300,6 +306,71 @@ def dispatch_deploy(repo: str, cfg: dict, default_branch: str, files: list[dict]
     return f"dispatched {wf}"
 
 
+def wait_for_ci(repo: str, head_sha: str, minutes: int = 25) -> None:
+    """Block (bounded) until every check run on `head_sha` has completed."""
+    import time
+    deadline = time.time() + minutes * 60
+    while time.time() < deadline:
+        runs = (gh(f"/repos/{repo}/commits/{head_sha}/check-runs?per_page=100") or {}).get("check_runs", [])
+        if runs and all(c.get("status") == "completed" for c in runs):
+            return
+        time.sleep(30)
+
+
+def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: str, alerts, method: str) -> bool:
+    """Evaluate one Dependabot PR and merge / flag / refresh it.  Returns True when merged."""
+    repo = cfg["repo"]
+    n = pr["number"]
+    pr["_comments"] = gh(f"/repos/{repo}/issues/{n}/comments?per_page=100") or []
+    pr["_reviews"] = gh(f"/repos/{repo}/pulls/{n}/reviews?per_page=100") or []
+    files = gh(f"/repos/{repo}/pulls/{n}/files?per_page=100") or []
+    runs = (gh(f"/repos/{repo}/commits/{pr['head']['sha']}/check-runs?per_page=100") or {}).get("check_runs", [])
+    statuses = (gh(f"/repos/{repo}/commits/{pr['head']['sha']}/status") or {}).get("statuses", [])
+    ok, why, _ = evaluate(pr, files, runs, statuses, cfg, default_branch, base_tip_date, alerts)
+    sec = is_security(pr, alerts)
+    print(f"#{n} {pr['title'][:70]} -> {'MERGE' if ok else 'skip'} ({'; '.join(why)}) security={sec}")
+    if ok:
+        res = gh(f"/repos/{repo}/pulls/{n}/merge", method="PUT", body={"merge_method": method, "sha": pr["head"]["sha"]})
+        print(f"   merged={res.get('merged')} {res.get('sha', '')[:7]}")
+        if cfg["deploy_workflow"]:
+            print("   deploy:", dispatch_deploy(repo, cfg, default_branch, files))
+        resolve_tracking_issue(repo, pr["html_url"])
+        return True
+    if any("moved after" in w for w in why) and pr.get("mergeable") is True:
+        # Dependabot only rebases on conflict, so the CI result would stay stale forever.  Refresh the PR
+        # branch ourselves.  Runs caused by the GITHUB_TOKEN push wait for approval and emit no
+        # workflow_run event, so approve them and wait here, then re-evaluate in this same job.
+        try:
+            old_head = pr["head"]["sha"]
+            gh(f"/repos/{repo}/pulls/{n}/update-branch", method="PUT", body={"expected_head_sha": old_head})
+            print("   refreshed PR branch; CI will re-run on the new head")
+            import time
+            new_head = None
+            for _ in range(6):
+                time.sleep(5)
+                new_head = ((gh(f"/repos/{repo}/pulls/{n}") or {}).get("head") or {}).get("sha")
+                if new_head and new_head != old_head:
+                    break
+            if new_head and new_head != old_head:
+                for r in (gh(f"/repos/{repo}/actions/runs?event=pull_request&per_page=15") or {}).get("workflow_runs", []):
+                    if r.get("head_sha") == new_head and r.get("conclusion") == "action_required":
+                        gh(f"/repos/{repo}/actions/runs/{r['id']}/approve", method="POST", ok=(200, 201, 204))
+                        print(f"   approved CI run {r['name']!r} ({r['id']})")
+                wait_for_ci(repo, new_head)
+                fresh = gh(f"/repos/{repo}/pulls/{n}") or {}
+                tip = gh(f"/repos/{repo}/commits/{default_branch}") or {}
+                return evaluate_and_act(fresh, cfg, default_branch, tip.get("commit", {}).get("committer", {}).get("date", base_tip_date), alerts, method)
+        except Exception as exc:  # noqa: BLE001
+            print(f"   branch refresh failed: {exc}")
+        return False
+    ci_failed = any(("check " in w and "failure" in w) or ("required check" in w and ("failure" in w or "cancelled" in w)) for w in why)
+    policy_blocked_security = sec and not any("pending" in w or "missing" in w for w in why)
+    if cfg["mention"] and (ci_failed or policy_blocked_security) and "author" not in " ".join(why):
+        flag_for_attention(repo, n, cfg["mention"], why, pr["title"], pr["html_url"])
+        print("   flagged for attention")
+    return False
+
+
 def main() -> int:
     repo = os.environ["GITHUB_REPOSITORY"]
     event = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
@@ -333,56 +404,14 @@ def main() -> int:
         print("no open Dependabot pull requests")
         return 0
     alerts = alert_packages(repo)
-    merged_any = False
     for pr in prs:
-        n = pr["number"]
         for _ in range(4):  # GitHub computes mergeability lazily; None means "not computed yet"
             if pr.get("mergeable") is not None:
                 break
             import time
             time.sleep(3)
-            pr = gh(f"/repos/{repo}/pulls/{n}") or pr
-        pr["_comments"] = gh(f"/repos/{repo}/issues/{n}/comments?per_page=100") or []
-        pr["_reviews"] = gh(f"/repos/{repo}/pulls/{n}/reviews?per_page=100") or []
-        files = gh(f"/repos/{repo}/pulls/{n}/files?per_page=100") or []
-        runs = (gh(f"/repos/{repo}/commits/{pr['head']['sha']}/check-runs?per_page=100") or {}).get("check_runs", [])
-        statuses = (gh(f"/repos/{repo}/commits/{pr['head']['sha']}/status") or {}).get("statuses", [])
-        ok, why, _ = evaluate(pr, files, runs, statuses, cfg, default_branch, base_tip_date, alerts)
-        sec = is_security(pr, alerts)
-        print(f"#{n} {pr['title'][:70]} -> {'MERGE' if ok else 'skip'} ({'; '.join(why)}) security={sec}")
-        if ok:
-            res = gh(f"/repos/{repo}/pulls/{n}/merge", method="PUT", body={"merge_method": method, "sha": pr["head"]["sha"]})
-            print(f"   merged={res.get('merged')} {res.get('sha', '')[:7]}")
-            merged_any = True
-            if cfg["deploy_workflow"]:
-                print("   deploy:", dispatch_deploy(repo, cfg, default_branch, files))
-            resolve_tracking_issue(repo, pr["html_url"])
-            continue
-        ci_failed = any(("check " in w and "failure" in w) or ("required check" in w and ("failure" in w or "cancelled" in w)) for w in why)
-        policy_blocked_security = sec and not any("pending" in w or "moved after" in w for w in why)
-        transient = pr.get("mergeable") is None or any("pending" in w or "moved after" in w or "missing" in w for w in why)
-        if not ok and any("moved after" in w for w in why) and pr.get("mergeable") is True:
-            # Dependabot only rebases on conflict, so the CI result would stay stale forever. Update the PR
-            # branch ourselves; CI re-runs on the new head and the next workflow_run re-evaluates.
-            try:
-                gh(f"/repos/{repo}/pulls/{n}/update-branch", method="PUT", body={"expected_head_sha": pr["head"]["sha"]})
-                print("   requested branch update (CI will re-run on the new head)")
-                # Runs triggered by the GITHUB_TOKEN push wait for approval; approve them with the same token.
-                import time
-                for _ in range(6):
-                    time.sleep(5)
-                    runs = gh(f"/repos/{repo}/actions/runs?event=pull_request&per_page=10") or {}
-                    pending = [r for r in runs.get("workflow_runs", []) if r.get("head_branch") == pr["head"]["ref"] and r.get("conclusion") == "action_required"]
-                    for r in pending:
-                        gh(f"/repos/{repo}/actions/runs/{r['id']}/approve", method="POST", ok=(200, 201, 204))
-                        print(f"   approved CI run {r['name']!r} ({r['id']})")
-                    if pending:
-                        break
-            except Exception as exc:  # noqa: BLE001
-                print(f"   branch update not needed/failed: {exc}")
-        if cfg["mention"] and (ci_failed or (policy_blocked_security and not transient)) and "author" not in " ".join(why):
-            flag_for_attention(repo, n, cfg["mention"], why, pr["title"], pr["html_url"])
-            print("   flagged for attention")
+            pr = gh(f"/repos/{repo}/pulls/{pr['number']}") or pr
+        evaluate_and_act(pr, cfg, default_branch, base_tip_date, alerts, method)
     return 0
 
 
