@@ -337,10 +337,18 @@ def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: st
         resolve_tracking_issue(repo, pr["html_url"])
         return True
     if any("moved after" in w for w in why) and pr.get("mergeable") is True:
-        # Dependabot only rebases on conflict, so the CI result would stay stale forever.  Refresh the PR
-        # branch ourselves.  Runs caused by the GITHUB_TOKEN push wait for approval and emit no
-        # workflow_run event, so approve them and wait here, then re-evaluate in this same job.
+        # Dependabot only rebases on conflict, so the CI result would stay stale forever.  Re-run CI on the PR
+        # head ourselves: a workflow_dispatch issued by GITHUB_TOKEN runs without approval (unlike a push to the
+        # PR branch, whose runs wait for `action_required` approval and emit no workflow_run event), then wait
+        # here and re-evaluate in this same job.
         try:
+            if cfg.get("ci_dispatch_workflow"):
+                gh(f"/repos/{repo}/actions/workflows/{cfg['ci_dispatch_workflow']}/dispatches", method="POST", body={"ref": pr["head"]["ref"]})
+                print(f"   dispatched {cfg['ci_dispatch_workflow']} on {pr['head']['ref']} (fresh CI on head {pr['head']['sha'][:7]})")
+                wait_for_ci(repo, pr["head"]["sha"], minutes=30)
+                fresh = gh(f"/repos/{repo}/pulls/{n}") or {}
+                tip = gh(f"/repos/{repo}/commits/{default_branch}") or {}
+                return evaluate_and_act(fresh, cfg, default_branch, tip.get("commit", {}).get("committer", {}).get("date", base_tip_date), alerts, method)
             old_head = pr["head"]["sha"]
             gh(f"/repos/{repo}/pulls/{n}/update-branch", method="PUT", body={"expected_head_sha": old_head})
             print("   refreshed PR branch; CI will re-run on the new head")
@@ -380,6 +388,7 @@ def main() -> int:
         "allow_minor": env_bool("ALLOW_MINOR"),
         "allow_patch_no_ci": env_bool("ALLOW_PATCH_NO_CI", "true"),
         "ci_workflows": env_list("CI_WORKFLOWS"),
+        "ci_dispatch_workflow": os.environ.get("CI_DISPATCH_WORKFLOW", "").strip(),
         "required_checks": env_list("REQUIRED_CHECKS"),
         "deploy_workflow": os.environ.get("DEPLOY_WORKFLOW", "").strip(),
         "deploy_input": os.environ.get("DEPLOY_INPUT", "").strip(),

@@ -25,6 +25,7 @@ env:
   ALLOW_MINOR: "true"
   ALLOW_PATCH_NO_CI: "true"
   CI_WORKFLOWS: '[]'
+  CI_DISPATCH_WORKFLOW: ""
   REQUIRED_CHECKS: '[]'
   DEPLOY_WORKFLOW: ""
   DEPLOY_INPUT: ""
@@ -51,3 +52,4 @@ jobs:
         run: python3 .github/scripts/dependabot_auto_merge.py
         env:
           GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: '1'
