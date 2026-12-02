@@ -361,6 +361,14 @@ def main() -> int:
         ci_failed = any(("check " in w and "failure" in w) or ("required check" in w and ("failure" in w or "cancelled" in w)) for w in why)
         policy_blocked_security = sec and not any("pending" in w or "moved after" in w for w in why)
         transient = pr.get("mergeable") is None or any("pending" in w or "moved after" in w or "missing" in w for w in why)
+        if not ok and any("moved after" in w for w in why) and pr.get("mergeable") is True:
+            # Dependabot only rebases on conflict, so the CI result would stay stale forever. Update the PR
+            # branch ourselves; CI re-runs on the new head and the next workflow_run re-evaluates.
+            try:
+                gh(f"/repos/{repo}/pulls/{n}/update-branch", method="PUT", body={"expected_head_sha": pr["head"]["sha"]})
+                print("   requested branch update (CI will re-run on the new head)")
+            except Exception as exc:  # noqa: BLE001
+                print(f"   branch update not needed/failed: {exc}")
         if cfg["mention"] and (ci_failed or (policy_blocked_security and not transient)) and "author" not in " ".join(why):
             flag_for_attention(repo, n, cfg["mention"], why, pr["title"], pr["html_url"])
             print("   flagged for attention")
