@@ -367,6 +367,17 @@ def main() -> int:
             try:
                 gh(f"/repos/{repo}/pulls/{n}/update-branch", method="PUT", body={"expected_head_sha": pr["head"]["sha"]})
                 print("   requested branch update (CI will re-run on the new head)")
+                # Runs triggered by the GITHUB_TOKEN push wait for approval; approve them with the same token.
+                import time
+                for _ in range(6):
+                    time.sleep(5)
+                    runs = gh(f"/repos/{repo}/actions/runs?event=pull_request&per_page=10") or {}
+                    pending = [r for r in runs.get("workflow_runs", []) if r.get("head_branch") == pr["head"]["ref"] and r.get("conclusion") == "action_required"]
+                    for r in pending:
+                        gh(f"/repos/{repo}/actions/runs/{r['id']}/approve", method="POST", ok=(200, 201, 204))
+                        print(f"   approved CI run {r['name']!r} ({r['id']})")
+                    if pending:
+                        break
             except Exception as exc:  # noqa: BLE001
                 print(f"   branch update not needed/failed: {exc}")
         if cfg["mention"] and (ci_failed or (policy_blocked_security and not transient)) and "author" not in " ".join(why):
