@@ -192,10 +192,11 @@ def evaluate(pr: dict, files: list[dict], runs: list[dict], statuses: list[dict]
             # GitHub Actions majors (e.g. checkout v5 -> v6) are routine; CI is the gate.
             continue
         if lvl == "patch":
-            if semver(a)[0] == 0:
+            if semver(a)[0] == 0 and not sec:
                 return False, [f"0.x patch ({a}->{b}) excluded"], sec
             continue
-        if lvl == "minor" and cfg["allow_minor"] and semver(a)[0] != 0:
+        if lvl == "minor" and cfg["allow_minor"] and (semver(a)[0] != 0 or sec):
+            # 0.x minors are allowed only for grouped SECURITY updates (CI must be green; majors are ignored anyway).
             continue
         return False, [f"update level {lvl} not allowed ({a}->{b})"], sec
     head = pr["head"]["sha"]
@@ -252,6 +253,23 @@ def flag_for_attention(repo: str, n: int, mention: str, reasons: list[str], pr_t
     body = (f"{MARKER}\n@{mention} these Dependabot updates could not be merged automatically and need a decision.\n\n"
             f"{line}\n\nFix CI or merge/reject the PRs; this issue is updated automatically and can be closed when the list is empty.")
     gh(f"/repos/{repo}/issues", method="POST", body={"title": ISSUE_TITLE, "body": body, "assignees": [mention], "labels": ["dependencies"]})
+
+
+def resolve_tracking_issue(repo: str, pr_url: str) -> None:
+    """Drop a merged PR from the tracking issue; close the issue when nothing is left."""
+    import urllib.parse
+    try:
+        q = urllib.parse.quote(f"{ISSUE_TITLE} in:title is:issue is:open repo:{repo}")
+        items = (gh(f"/search/issues?q={q}&per_page=5") or {}).get("items", [])
+        for issue in items:
+            lines = [l for l in (issue.get("body") or "").splitlines() if pr_url not in l]
+            remaining = [l for l in lines if l.startswith("- [ ] ")]
+            if remaining:
+                gh(f"/repos/{repo}/issues/{issue['number']}", method="PATCH", body={"body": "\n".join(lines)})
+            else:
+                gh(f"/repos/{repo}/issues/{issue['number']}", method="PATCH", body={"state": "closed", "body": "\n".join(lines)})
+    except Exception as exc:  # noqa: BLE001
+        print(f"   tracking issue update failed: {exc}")
 
 
 def dispatch_deploy(repo: str, cfg: dict, default_branch: str, files: list[dict]) -> str:
@@ -338,6 +356,7 @@ def main() -> int:
             merged_any = True
             if cfg["deploy_workflow"]:
                 print("   deploy:", dispatch_deploy(repo, cfg, default_branch, files))
+            resolve_tracking_issue(repo, pr["html_url"])
             continue
         ci_failed = any(("check " in w and "failure" in w) or ("required check" in w and ("failure" in w or "cancelled" in w)) for w in why)
         policy_blocked_security = sec and not any("pending" in w or "moved after" in w for w in why)
