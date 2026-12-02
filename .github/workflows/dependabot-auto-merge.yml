@@ -1,13 +1,17 @@
 name: Dependabot auto-merge
 # Merges low-risk Dependabot updates (patch/minor version updates, security updates,
 # and GitHub Actions bumps) once CI is green, then re-triggers the deploy workflow
-# (merges made with GITHUB_TOKEN do not emit push events). Runs on the default
-# branch only and never checks out pull request code. Configuration is in the env
+# (merges made with GITHUB_TOKEN do not emit push events). Only Dependabot-authored
+# PRs are processed and the policy script is always read from the base branch.
+# Configuration is in the env
 # block below; policy lives in .github/scripts/dependabot_auto_merge.py.
 # Managed by ~/.local/share/github-maintainer (policies/cloud).
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
+  # Same-repository Dependabot branches get a write GITHUB_TOKEN on `pull_request`; the policy script is
+  # checked out from the BASE commit, never from the PR. (`pull_request_target` is blocked by default on
+  # public repositories since 2026-12-02 and would need a per-repository event policy.)
+  pull_request:
+    types: [opened, reopened, synchronize]
     branches: [main]
   workflow_dispatch:
 
@@ -36,7 +40,7 @@ env:
 jobs:
   auto-merge:
     if: >-
-      (github.event_name == 'pull_request_target' && github.actor == 'dependabot[bot]') ||
+      (github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && startsWith(github.event.pull_request.head.ref, 'dependabot/')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'Dependabot auto-merge') ||
       github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -45,6 +49,7 @@ jobs:
       - name: Checkout policy script (default branch only)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
           persist-credentials: false

@@ -206,7 +206,8 @@ def evaluate(pr: dict, files: list[dict], runs: list[dict], statuses: list[dict]
             continue
         return False, [f"update level {lvl} not allowed ({a}->{b})"], sec
     head = pr["head"]["sha"]
-    mine = [c for c in runs if c.get("head_sha") == head]
+    # Ignore this workflow's own check run (it is still in progress while we evaluate).
+    mine = [c for c in runs if c.get("head_sha") == head and c.get("name") != "auto-merge"]
     has_ci = bool(cfg["ci_workflows"])
     for prefix in cfg["required_checks"]:
         matching = [c for c in mine if c["name"].startswith(prefix)]
@@ -404,7 +405,7 @@ def main() -> int:
     if method == "squash" and not repo_info.get("allow_squash_merge"):
         method = "merge" if repo_info.get("allow_merge_commit") else "rebase"
     prs = [p for p in gh(f"/repos/{repo}/pulls?state=open&per_page=50") or [] if p["user"]["login"] == "dependabot[bot]"]
-    if event_name == "pull_request_target":
+    if event_name == "pull_request":
         prs = [p for p in prs if p["number"] == event["pull_request"]["number"]]
     if event_name == "workflow_run" and not str(event.get("workflow_run", {}).get("head_branch", "")).startswith("dependabot/"):
         print("workflow_run was not for a dependabot branch; nothing to do")
