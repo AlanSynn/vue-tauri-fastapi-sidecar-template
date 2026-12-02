@@ -1,0 +1,53 @@
+name: Dependabot auto-merge
+# Merges low-risk Dependabot updates (patch/minor version updates, security updates,
+# and GitHub Actions bumps) once CI is green, then re-triggers the deploy workflow
+# (merges made with GITHUB_TOKEN do not emit push events). Runs on the default
+# branch only and never checks out pull request code. Configuration is in the env
+# block below; policy lives in .github/scripts/dependabot_auto_merge.py.
+# Managed by ~/.local/share/github-maintainer (policies/cloud).
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: dependabot-auto-merge
+  cancel-in-progress: false
+
+env:
+  ALLOW_MINOR: "true"
+  ALLOW_PATCH_NO_CI: "true"
+  CI_WORKFLOWS: '[]'
+  REQUIRED_CHECKS: '[]'
+  DEPLOY_WORKFLOW: ""
+  DEPLOY_INPUT: ""
+  MERGE_METHOD: "squash"
+  MENTION: "AlanSynn"
+  ALLOWED_PATHS: '[]'
+
+jobs:
+  auto-merge:
+    if: >-
+      (github.event_name == 'pull_request_target' && github.actor == 'dependabot[bot]') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.name != 'Dependabot auto-merge') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout policy script (default branch only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Evaluate and merge
+        run: python3 .github/scripts/dependabot_auto_merge.py
+        env:
+          GH_TOKEN: ${{ github.token }}
