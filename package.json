@@ -8,14 +8,14 @@
     "install-reqs": "pnpm install && uv pip install .",
     "dev:frontend": "vite",
     "dev:all": "concurrently \"uv run python src/backends/main.py\" \"pnpm dev:frontend\"",
-    "build:sidecar-winos-x86_64": "pyinstaller -c -F --clean --name main-x86_64-pc-windows-msvc --distpath src-tauri/bin/api src/backends/main.py",
-    "build:sidecar-winos-aarch64": "pyinstaller -c -F --clean --name main-aarch64-pc-windows-msvc --distpath src-tauri/bin/api src/backends/main.py",
+    "build:sidecar-winos-x86_64": "uv run pyinstaller -c -F --clean --name main-x86_64-pc-windows-msvc --distpath src-tauri/bin/api src/backends/main.py",
+    "build:sidecar-winos-aarch64": "uv run pyinstaller -c -F --clean --name main-aarch64-pc-windows-msvc --distpath src-tauri/bin/api src/backends/main.py",
     "build:sidecar-winos-all": "pnpm build:sidecar-winos-x86_64 && pnpm build:sidecar-winos-aarch64",
     "build:sidecar-winos": "pnpm build:sidecar-winos-x86_64",
-    "build:sidecar-macos-x86_64": "pyinstaller -c -F --clean --name main-x86_64-apple-darwin --distpath src-tauri/bin/api src/backends/main.py",
-    "build:sidecar-macos-aarch64": "pyinstaller -c -F --clean --name main-aarch64-apple-darwin --distpath src-tauri/bin/api src/backends/main.py",
+    "build:sidecar-macos-x86_64": "uv run pyinstaller -c -F --clean --name main-x86_64-apple-darwin --distpath src-tauri/bin/api src/backends/main.py",
+    "build:sidecar-macos-aarch64": "uv run pyinstaller -c -F --clean --name main-aarch64-apple-darwin --distpath src-tauri/bin/api src/backends/main.py",
     "build:sidecar-macos-all": "pnpm build:sidecar-macos-x86_64 && pnpm build:sidecar-macos-aarch64",
-    "build:sidecar-linux": "pyinstaller -c -F --clean --name main-x86_64-unknown-linux-gnu --distpath src-tauri/bin/api src/backends/main.py",
+    "build:sidecar-linux": "uv run pyinstaller -c -F --clean --name main-x86_64-unknown-linux-gnu --distpath src-tauri/bin/api src/backends/main.py",
     "build:icons": "pnpm tauri icon public/app-icon.png",
     "build": "vite build",
     "preview": "vite preview",
@@ -25,15 +25,19 @@
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-http": "^2.9.0",
     "@tauri-apps/plugin-shell": "^2.6.0",
-    "@types/node": "20.19.43",
+    "@types/node": "22.19.0",
     "concurrently": "^8.2.2",
     "typescript": "5.9.3",
-    "vue": "^3.5.46"
+    "vue": "^3.5.46",
+    "vite": "^8.4.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6",
     "@types/cors": "^2.8.19",
-    "@vitejs/plugin-vue": "^5.2.4",
+    "@vitejs/plugin-vue": "^6.1.1",
     "vite": "^6.4.6"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }

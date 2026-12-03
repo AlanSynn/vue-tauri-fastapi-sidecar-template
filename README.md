@@ -112,6 +112,8 @@ package.json # (build scripts)
 
 ### Dependencies
 
+Requirements: Node.js >= 20.19 (22 LTS recommended), pnpm 9, Python >= 3.11, `uv`, and a Rust toolchain for the Tauri build.
+
 Install all dependencies for both the frontend (JavaScript/Node) and the backend (Python):
 
 ```bash
