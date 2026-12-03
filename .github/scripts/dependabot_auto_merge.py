@@ -380,8 +380,14 @@ def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: st
     sec = is_security(pr, alerts)
     print(f"#{n} {pr['title'][:70]} -> {'MERGE' if ok else 'skip'} ({'; '.join(why)}) security={sec}")
     if any("cancelled" in w for w in why) and not any("failure" in w for w in why):
-        # CI was cancelled (e.g. concurrency cancel-in-progress): re-run those runs once, merge on the next event.
+        # CI was cancelled (e.g. concurrency cancel-in-progress).  Only re-run when nothing newer is already
+        # running for this branch, otherwise the re-run is cancelled again and the loop just burns minutes.
         try:
+            active = (gh(f"/repos/{repo}/actions/runs?branch={pr['head']['ref']}&status=in_progress&per_page=5") or {}).get("workflow_runs", []) + \
+                     (gh(f"/repos/{repo}/actions/runs?branch={pr['head']['ref']}&status=queued&per_page=5") or {}).get("workflow_runs", [])
+            if [r for r in active if r.get("name") != "Dependabot auto-merge"]:
+                print("   CI cancelled but a newer run is already in progress; leaving it")
+                return False
             for r in (gh(f"/repos/{repo}/actions/runs?head_sha={pr['head']['sha']}&per_page=20") or {}).get("workflow_runs", []):
                 if r.get("conclusion") == "cancelled" and r.get("name") != "Dependabot auto-merge":
                     gh(f"/repos/{repo}/actions/runs/{r['id']}/rerun", method="POST", ok=(200, 201, 403, 409))
