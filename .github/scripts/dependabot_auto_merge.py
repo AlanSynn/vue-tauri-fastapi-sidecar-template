@@ -100,11 +100,30 @@ def update_level(old: str, new: str) -> str:
 TABLE_ROW_RE = re.compile(r"\[([^\]]+)\]\(https?://[^)]+\)\s*\|\s*`?v?([0-9][0-9A-Za-z.\-+]*)`?\s*\|\s*`?v?([0-9][0-9A-Za-z.\-+]*)`?", re.I)
 
 
+REQ_RE = re.compile(r"from\s+([<>=~!^,\s0-9A-Za-z.*]+?)\s+to\s+([<>=~!^,\s0-9A-Za-z.*]+?)(?=\s+in\s|\s*$|\s*[.\n])", re.M)
+VER_TOKEN_RE = re.compile(r"\d+(?:\.\d+)+")
+
+
+def _lower_bound(spec: str):
+    """Lower bound of a requirement spec like '<3,>=2.31' (the >=/~/== part), else its first version token."""
+    m = re.search(r"(?:>=|==|~=|~>|\^)\s*(\d+(?:\.\d+)+)", spec)
+    if m:
+        return m.group(1)
+    toks = VER_TOKEN_RE.findall(spec)
+    return toks[0] if toks else None
+
+
 def parse_updates(title: str, body: str) -> list[tuple[str, str, str]]:
-    """(from, to, level) pairs: single updates read 'Bumps X from A to B', grouped updates use a markdown table."""
+    """(from, to, level) pairs: single updates read 'Bumps X from A to B', grouped updates use a markdown table,
+    requirement-range updates read 'update X requirement from <3,>=2.31 to >=2.34.2,<3'."""
     summary = body.split("<details>", 1)[0]
-    pairs = [(a, b, update_level(a, b)) for a, b in FROM_TO_RE.findall(title + "\n" + summary)]
-    pairs += [(a, b, update_level(a, b)) for _, a, b in TABLE_ROW_RE.findall(title + "\n" + summary)]
+    text = title + "\n" + summary
+    pairs = [(a, b, update_level(a, b)) for a, b in FROM_TO_RE.findall(text)]
+    pairs += [(a, b, update_level(a, b)) for _, a, b in TABLE_ROW_RE.findall(text)]
+    for a_spec, b_spec in REQ_RE.findall(text):
+        a, b = _lower_bound(a_spec), _lower_bound(b_spec)
+        if a and b and not any(a == x and b == y for x, y, _ in pairs):
+            pairs.append((a, b, update_level(a, b)))
     return pairs
 
 
@@ -253,7 +272,7 @@ def evaluate(pr: dict, files: list[dict], runs: list[dict], statuses: list[dict]
         starts = [c.get("started_at") for c in mine if c.get("started_at")]
         if base_tip_date and starts and base_tip_date > min(starts) and not base_only_dependency_changes(repo, default_branch, min(starts), is_actions_pr, cfg["allowed_paths"]):
             return False, ["base branch moved after CI"], False
-    if pr.get("mergeable") is not True or pr.get("mergeable_state") != "clean":
+    if pr.get("mergeable") is not True or pr.get("mergeable_state") not in ("clean", "unstable"):
         return False, [f"mergeable={pr.get('mergeable')} state={pr.get('mergeable_state')}"], sec and pr.get("mergeable_state") == "dirty"
     return True, ["eligible"], False
 
@@ -355,6 +374,16 @@ def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: st
     ok, why, _ = evaluate(pr, files, runs, statuses, cfg, default_branch, base_tip_date, alerts)
     sec = is_security(pr, alerts)
     print(f"#{n} {pr['title'][:70]} -> {'MERGE' if ok else 'skip'} ({'; '.join(why)}) security={sec}")
+    if any("cancelled" in w for w in why) and not any("failure" in w for w in why):
+        # CI was cancelled (e.g. concurrency cancel-in-progress): re-run those runs once, merge on the next event.
+        try:
+            for r in (gh(f"/repos/{repo}/actions/runs?head_sha={pr['head']['sha']}&per_page=20") or {}).get("workflow_runs", []):
+                if r.get("conclusion") == "cancelled" and r.get("name") != "Dependabot auto-merge":
+                    gh(f"/repos/{repo}/actions/runs/{r['id']}/rerun", method="POST", ok=(200, 201, 403, 409))
+                    print(f"   re-running cancelled run {r['name']!r} ({r['id']})")
+        except Exception as exc:  # noqa: BLE001
+            print(f"   rerun request failed: {exc}")
+        return False
     if ok:
         try:
             res = gh(f"/repos/{repo}/pulls/{n}/merge", method="PUT", body={"merge_method": method, "sha": pr["head"]["sha"]})
