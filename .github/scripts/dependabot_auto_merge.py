@@ -28,7 +28,7 @@ import subprocess
 import sys
 
 VERSION_RE = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[.\-+](?P<pre>[0-9A-Za-z.\-+]*))?$")
-FROM_TO_RE = re.compile(r"from\s+`?v?([0-9][0-9A-Za-z.\-+]*[0-9A-Za-z])`?\s+to\s+`?v?([0-9][0-9A-Za-z.\-+]*[0-9A-Za-z])`?")
+FROM_TO_RE = re.compile(r"from\s+`?v?([0-9](?:[0-9A-Za-z.\-+]*[0-9A-Za-z])?)`?\s+to\s+`?v?([0-9](?:[0-9A-Za-z.\-+]*[0-9A-Za-z])?)`?")
 PKG_ROW_RE = re.compile(r"\[([^\]]+)\]\(https?://[^)]+\)\s*\|\s*`[^`]*`\s*\|", re.I)
 PKG_BUMP_RE = re.compile(r"Bumps?\s+\[([^\]]+)\]\(", re.I)
 MANIFEST_BASENAMES = {
