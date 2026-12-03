@@ -17,8 +17,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: cargo
-    directories:
-      - "/src-tauri"
+    directory: "/"
     schedule:
       interval: monthly
     open-pull-requests-limit: 1
