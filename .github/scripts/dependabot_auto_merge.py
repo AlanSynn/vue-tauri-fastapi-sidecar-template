@@ -39,7 +39,7 @@ MANIFEST_BASENAMES = {
     "mix.exs", "mix.lock", "Package.swift", "Package.resolved", "Podfile", "Podfile.lock",
     "composer.json", "composer.lock", "Directory.Packages.props", "packages.config",
 }
-REQUIREMENTS_RE = re.compile(r"^requirements[^/]*\.txt$|\.csproj$|\.fsproj$|Dockerfile[^/]*$|docker-compose[^/]*\.ya?ml$|^\.nvmrc$|^\.node-version$|\.tf$")
+REQUIREMENTS_RE = re.compile(r"^requirements[^/]*\.txt$|^requirements/[^/]+\.txt$|\.csproj$|\.fsproj$|Dockerfile[^/]*$|docker-compose[^/]*\.ya?ml$|^\.nvmrc$|^\.node-version$|\.tf$")
 MARKER = "<!-- dependabot-auto-merge:needs-attention -->"
 
 
@@ -79,7 +79,9 @@ def semver(v: str):
     m = VERSION_RE.match((v or "").strip().strip("`").strip(","))
     if not m:
         return None
-    return (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0), bool(m.group("pre")))
+    pre = m.group("pre") or ""
+    is_pre = bool(pre) and not re.fullmatch(r"\d+(\.\d+)*", pre)  # a 4th numeric part (1.2.3.94) is not a prerelease
+    return (int(m.group(1)), int(m.group(2) or 0), int(m.group(3) or 0), is_pre)
 
 
 def update_level(old: str, new: str) -> str:
@@ -91,7 +93,8 @@ def update_level(old: str, new: str) -> str:
     if b <= a:
         return "unknown"
     if b[0] != a[0]:
-        return "major"
+        # Calendar-versioned packages (certifi 2025.x -> 2026.x) bump the "major" routinely.
+        return "minor" if a[0] >= 2000 and b[0] >= 2000 else "major"
     if b[1] != a[1]:
         return "minor"
     return "patch"
@@ -179,6 +182,8 @@ def human_engagement(pr: dict) -> int:
 
 def path_allowed(path: str, is_actions_pr: bool, extra: list[str]) -> bool:
     base = path.rsplit("/", 1)[-1]
+    if REQUIREMENTS_RE.search(path):
+        return True
     if base in MANIFEST_BASENAMES or REQUIREMENTS_RE.search(base):
         return True
     if is_actions_pr and path.startswith(".github/workflows/"):
