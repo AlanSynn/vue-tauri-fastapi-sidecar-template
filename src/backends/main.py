@@ -8,7 +8,10 @@ from fastapi import FastAPI, Body
 from fastapi.middleware.cors import CORSMiddleware
 from uvicorn import Config, Server
 
-from .inference import infer_text_api
+try:
+    from .inference import infer_text_api  # package mode: python -m backends.main
+except ImportError:  # script mode (uv run python src/backends/main.py) and the frozen PyInstaller sidecar
+    from inference import infer_text_api
 
 PORT_API = 8008
 

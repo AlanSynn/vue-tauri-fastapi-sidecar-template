@@ -6,20 +6,19 @@ build-backend = "setuptools.build_meta"
 name = "vue-tauri-fastapi-sidecar"
 version = "0.1.0"
 description = "Python sidecar for the Tauri application"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 
 dependencies = [
-    "fastapi==0.95.2",
-    "uvicorn[standard]",
-    "sse-starlette==1.6.5",
-    "pyinstaller==5.13.0",
+    "fastapi==0.165.1",
+    "uvicorn[standard]>=0.35,<1",
+    "pyinstaller==6.22.3",
 ]
 
 [project.optional-dependencies]
