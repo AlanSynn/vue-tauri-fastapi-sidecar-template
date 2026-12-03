@@ -68,11 +68,11 @@ Tauri "sidecars" allow developers to package dependencies to make installation e
 
 - **Frontend:** Tauri displays the frontend UI, built with Vue.js and Vite, within a native webview. This approach results in smaller application bundles compared to solutions like Electron, as it utilizes the OS's existing webview engine.
 
-- **Backend Sidecar:** The Python backend, using the FastAPI framework (`src/backends/main.py`), is compiled into a platform-specific single-file executable using PyInstaller. This process is handled by scripts in `package.json` (e.g., `pnpm build:sidecar-winos`, `pnpm build:sidecar-macos-all`, `pnpm build:sidecar-linux`) which place the executable (e.g., `main-x86_64-pc-windows-msvc`, `main-x86_64-apple-darwin`, `main-aarch64-apple-darwin`) into the `src-tauri/bin/api/` directory.
+- **Backend Sidecar:** The Python backend, using the FastAPI framework (`src/backends/main.py`), is compiled into a platform-specific single-file executable using PyInstaller. This process is handled by scripts in `package.json` (e.g., `pnpm build:sidecar-winos-all`, `pnpm build:sidecar-macos-all`, `pnpm build:sidecar-linux`) which place the executable (e.g., `main-x86_64-pc-windows-msvc`, `main-aarch64-pc-windows-msvc`, `main-x86_64-apple-darwin`, `main-aarch64-apple-darwin`) into the `src-tauri/bin/api/` directory.
 
 - **Spawning & Communication:** The main Tauri Rust process (`src-tauri/src/main.rs`) is configured (in `tauri.conf.json`) to launch the appropriate Python sidecar executable when the application starts. The sidecar starts a FastAPI server (typically on `localhost:8008`). The Vue.js frontend communicates with the sidecar primarily via HTTP requests to this local server. Tauri manages the sidecar's lifecycle, ensuring it starts with the app and potentially handling shutdown signals. While the primary data communication is HTTP, Tauri might use stdin/stdout for basic lifecycle commands with the sidecar process itself.
 
-- **Cross-Platform Builds:** The project includes separate build commands for different OS and architectures (Windows, Linux, macOS x86_64, macOS ARM64) to ensure the correct sidecar is packaged. The `pnpm build:sidecar-macos-all` command simplifies creating a universal macOS build by compiling both architectures.
+- **Cross-Platform Builds:** The project includes separate build commands for different OS and architectures (Windows x86_64 and ARM64, Linux, macOS x86_64 and macOS ARM64) to ensure the correct sidecar is packaged. The `pnpm build:sidecar-macos-all` and `pnpm build:sidecar-winos-all` commands compile both architectures of an OS. `pnpm build:sidecar-winos` remains an alias for the x86_64 build.
 
 - **Development:** During development (`pnpm tauri dev`), Tauri typically runs the frontend via Vite's dev server and manages the sidecar process as configured.
 
@@ -152,7 +152,7 @@ pnpm tauri dev
 Run this at least once before running `pnpm tauri dev` or `pnpm tauri build` and each time you make changes to your python code:
 
 ```bash
-pnpm build:sidecar-winos
+pnpm build:sidecar-winos-all  # or build:sidecar-winos-x86_64 / build:sidecar-winos-aarch64 individually
 # OR
 pnpm build:sidecar-macos-all # Creates a universal binary for both x86_64 and aarch64 macOS
 # OR
