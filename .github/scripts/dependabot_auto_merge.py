@@ -100,7 +100,7 @@ def update_level(old: str, new: str) -> str:
 TABLE_ROW_RE = re.compile(r"\[([^\]]+)\]\(https?://[^)]+\)\s*\|\s*`?v?([0-9][0-9A-Za-z.\-+]*)`?\s*\|\s*`?v?([0-9][0-9A-Za-z.\-+]*)`?", re.I)
 
 
-REQ_RE = re.compile(r"from\s+([<>=~!^,\s0-9A-Za-z.*]+?)\s+to\s+([<>=~!^,\s0-9A-Za-z.*]+?)(?=\s+in\s|\s*$|\s*[.\n])", re.M)
+REQ_RE = re.compile(r"from\s+([<>=~!^,\s0-9A-Za-z.*]+?)\s+to\s+([<>=~!^,\s0-9A-Za-z.*]+?)(?=\s+in\s/|\s*$|\s+[.\n])", re.M)
 VER_TOKEN_RE = re.compile(r"\d+(?:\.\d+)+")
 
 
