@@ -221,29 +221,31 @@ wheels = [
 
 [[package]]
 name = "pyinstaller"
-version = "5.13.0"
+version = "6.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altgraph" },
+    { name = "importlib-metadata", marker = "python_full_version < '3.10'" },
     { name = "macholib", marker = "sys_platform == 'darwin'" },
+    { name = "packaging" },
     { name = "pefile", marker = "sys_platform == 'win32'" },
     { name = "pyinstaller-hooks-contrib" },
     { name = "pywin32-ctypes", marker = "sys_platform == 'win32'" },
     { name = "setuptools" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4d/15/ce35ef1f748eab0ee51a12fc2ac256958a1eb7720c106f40f198ace1fb71/pyinstaller-5.13.0.tar.gz", hash = "sha256:5e446df41255e815017d96318e39f65a3eb807e74a796c7e7ff7f13b6366a2e9", size = 4089790, upload-time = "2023-06-24T23:22:16.787Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2f/51/ee0bc47505096f474390d62500befadc532a9cdd77460d6c46aa1b4e1c51/pyinstaller-6.0.0.tar.gz", hash = "sha256:d702cff041f30e7a53500b630e07b081e5328d4655023319253d73935e75ade2", size = 4130656, upload-time = "2023-09-22T23:30:01.245Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/e3/4d9242ad674b66ec58f7aae3a818d140d3d888a53221d656018e7be148cc/pyinstaller-5.13.0-py3-none-macosx_10_13_universal2.whl", hash = "sha256:7fdd319828de679f9c5e381eff998ee9b4164bf4457e7fca56946701cf002c3f", size = 928803, upload-time = "2023-06-24T23:21:11.925Z" },
-    { url = "https://files.pythonhosted.org/packages/4f/71/56461e69b683ae011e69d0c3d6d539e3ad289076fb58212e7f47c4daf48c/pyinstaller-5.13.0-py3-none-manylinux2014_aarch64.whl", hash = "sha256:0df43697c4914285ecd333be968d2cd042ab9b2670124879ee87931d2344eaf5", size = 657265, upload-time = "2023-06-24T23:21:16.278Z" },
-    { url = "https://files.pythonhosted.org/packages/c7/6b/8de3d9a4365aad1ab4e967f695c8b1fee9e7f0b7b1c92744412a3eee0b5c/pyinstaller-5.13.0-py3-none-manylinux2014_i686.whl", hash = "sha256:28d9742c37e9fb518444b12f8c8ab3cb4ba212d752693c34475c08009aa21ccf", size = 658867, upload-time = "2023-06-24T23:21:20.287Z" },
-    { url = "https://files.pythonhosted.org/packages/8c/00/a437f391360e4f55535918fd074ce226428cefc1556516a9eb8e0f035ed1/pyinstaller-5.13.0-py3-none-manylinux2014_ppc64le.whl", hash = "sha256:e5fb17de6c325d3b2b4ceaeb55130ad7100a79096490e4c5b890224406fa42f4", size = 662671, upload-time = "2023-06-24T23:21:24.496Z" },
-    { url = "https://files.pythonhosted.org/packages/42/d0/9e8e7544306ca43266ae11c1bb2bafe2410ca984166f7ec5d3849034cba1/pyinstaller-5.13.0-py3-none-manylinux2014_s390x.whl", hash = "sha256:78975043edeb628e23a73fb3ef0a273cda50e765f1716f75212ea3e91b09dede", size = 655075, upload-time = "2023-06-24T23:21:28.595Z" },
-    { url = "https://files.pythonhosted.org/packages/54/8b/eecf92dbbd8846ce8382506b39af182e92dc470de2cff2b54dfcd4e5def7/pyinstaller-5.13.0-py3-none-manylinux2014_x86_64.whl", hash = "sha256:cd7d5c06f2847195a23d72ede17c60857d6f495d6f0727dc6c9bc1235f2eb79c", size = 654963, upload-time = "2023-06-24T23:21:32.715Z" },
-    { url = "https://files.pythonhosted.org/packages/eb/75/21ebd6d61e2dc1ab3a4b2859a41a9484c35482adb9c28f497f9b4dfa11ca/pyinstaller-5.13.0-py3-none-musllinux_1_1_aarch64.whl", hash = "sha256:24009eba63cfdbcde6d2634e9c87f545eb67249ddf3b514e0cd3b2cdaa595828", size = 658990, upload-time = "2023-06-24T23:21:37.036Z" },
-    { url = "https://files.pythonhosted.org/packages/cd/5d/4b0cd691b74d6617f2613e964299cc3c32f7efe7eda25c133cfa2b3ccb60/pyinstaller-5.13.0-py3-none-musllinux_1_1_x86_64.whl", hash = "sha256:1fde4381155f21d6354dc450dcaa338cd8a40aaacf6bd22b987b0f3e1f96f3ee", size = 655622, upload-time = "2023-06-24T23:21:41.259Z" },
-    { url = "https://files.pythonhosted.org/packages/45/ce/f80defbb7f2fafcbca67dfb16c08c06ed046b5d2b15273ad452d88804b5e/pyinstaller-5.13.0-py3-none-win32.whl", hash = "sha256:2d03419904d1c25c8968b0ad21da0e0f33d8d65716e29481b5bd83f7f342b0c5", size = 1210469, upload-time = "2023-06-24T23:21:47.376Z" },
-    { url = "https://files.pythonhosted.org/packages/cb/80/518fd6576f60aae9cc1cc96f133671d229cd85cd6dc14e7992dd2b5c498a/pyinstaller-5.13.0-py3-none-win_amd64.whl", hash = "sha256:9fc27c5a853b14a90d39c252707673c7a0efec921cd817169aff3af0fca8c127", size = 1268392, upload-time = "2023-06-24T23:21:53.958Z" },
-    { url = "https://files.pythonhosted.org/packages/e1/2b/b31d652fd04db02fab75311085fe950af7890c9f1500b1c6e38e79f2d967/pyinstaller-5.13.0-py3-none-win_arm64.whl", hash = "sha256:3a331951f9744bc2379ea5d65d36f3c828eaefe2785f15039592cdc08560b262", size = 1201996, upload-time = "2023-06-24T23:22:00.445Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/d0/1ba8fdfbb328a7308b369f5a48643fc3bf4150c87ba7ad6b95585fa6434d/pyinstaller-6.0.0-py3-none-macosx_10_13_universal2.whl", hash = "sha256:d84b06fb9002109bfc542e76860b81459a8585af0bbdabcfc5dcf272ef230de7", size = 935150, upload-time = "2023-09-22T23:28:57.355Z" },
+    { url = "https://files.pythonhosted.org/packages/29/f0/a6cd7d796e0c71dd8b834da08a6c4564e96d504f22d712d37d7d330496c6/pyinstaller-6.0.0-py3-none-manylinux2014_aarch64.whl", hash = "sha256:aa922d1d73881d0820a341d2c406a571cc94630bdcdc275427c844a12e6e376e", size = 658376, upload-time = "2023-09-22T23:29:01.419Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/c4/b858e1527faeaf761c6ae706b82a24dff8c23f9e8d76f22f8a41282d22f7/pyinstaller-6.0.0-py3-none-manylinux2014_i686.whl", hash = "sha256:52e5b3a2371d7231de17515c7c78d8d4a39d70c8c095e71d55b3b83434a193a8", size = 660760, upload-time = "2023-09-22T23:29:05.494Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/95/2ee280c1f76b553bcec7882bf7d65a0bc9a83b4dd4b0768ea9e1c1ab767b/pyinstaller-6.0.0-py3-none-manylinux2014_ppc64le.whl", hash = "sha256:4a75bde5cda259bb31f2294960d75b9d5c148001b2b0bd20a91f9c2116675a6c", size = 665130, upload-time = "2023-09-22T23:29:09.69Z" },
+    { url = "https://files.pythonhosted.org/packages/86/62/71ed90b28282f34b1f086d492e1ca40d1a5596262140a7a3786b5260d508/pyinstaller-6.0.0-py3-none-manylinux2014_s390x.whl", hash = "sha256:5314f6f08d2bcbc031778618ba97d9098d106119c2e616b3b081171fe42f5415", size = 656290, upload-time = "2023-09-22T23:29:13.893Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/e2/f34b1872371c8c1247500bc319ddada158921b97c1eb915874c25a7b1c99/pyinstaller-6.0.0-py3-none-manylinux2014_x86_64.whl", hash = "sha256:0ad7cc3776ca17d0bededcc352cba2b1c89eb4817bfabaf05972b9da8c424935", size = 657019, upload-time = "2023-09-22T23:29:18.089Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/d1/ad06c043fb28ed0ae69f726286e52239e3b5e810ebb0c6dada8529900d1b/pyinstaller-6.0.0-py3-none-musllinux_1_1_aarch64.whl", hash = "sha256:cccdad6cfe7a5db7d7eb8df2e5678f8375268739d5933214e180da300aa54e37", size = 660527, upload-time = "2023-09-22T23:29:22.213Z" },
+    { url = "https://files.pythonhosted.org/packages/61/1a/5df39c7458f8c9876c35550618b48e8cfeb8b99f79ff4015449868e6a884/pyinstaller-6.0.0-py3-none-musllinux_1_1_x86_64.whl", hash = "sha256:fb6af82989dac7c58bd25ed9ba3323bc443f8c1f03804f69c9f5e363bf4a021c", size = 657829, upload-time = "2023-09-22T23:29:26.292Z" },
+    { url = "https://files.pythonhosted.org/packages/96/76/c76c23c0a487c3d0eae673177258eb1552bed0a2c1a9e29100b1e6e80370/pyinstaller-6.0.0-py3-none-win32.whl", hash = "sha256:68769f5e6722474bb1038e35560444659db8b951388bfe0c669bb52a640cd0eb", size = 1217685, upload-time = "2023-09-22T23:29:32.437Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/85/ddb59556f67ff274dd08201f0644a1715f245abc2d8b2faab7bd4e71b82d/pyinstaller-6.0.0-py3-none-win_amd64.whl", hash = "sha256:438a9e0d72a57d5bba4f112d256e39ea4033c76c65414c0693d8311faa14b090", size = 1278112, upload-time = "2023-09-22T23:29:38.609Z" },
+    { url = "https://files.pythonhosted.org/packages/11/a3/87c4d52dc4c7e31bec758dd306c733d524f931158557a646155a847a427e/pyinstaller-6.0.0-py3-none-win_arm64.whl", hash = "sha256:16a473065291dd7879bf596fa20e65bd9d1e8aafc2cef1bffa3e42e707e2e68e", size = 1207565, upload-time = "2023-09-22T23:29:44.486Z" },
 ]
 
 [[package]]
@@ -460,7 +462,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = "==0.95.2" },
-    { name = "pyinstaller", specifier = "==5.13.0" },
+    { name = "pyinstaller", specifier = "==6.0.0" },
     { name = "sse-starlette", specifier = "==1.6.5" },
     { name = "uvicorn", extras = ["standard"] },
 ]
