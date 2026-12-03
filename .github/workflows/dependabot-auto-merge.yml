@@ -22,6 +22,7 @@ permissions:
   actions: write
   security-events: read   # lets the policy script cross-check open Dependabot alerts
   checks: read             # read check runs on private repositories
+  statuses: read           # read commit statuses on private repositories
 
 concurrency:
   group: dependabot-auto-merge

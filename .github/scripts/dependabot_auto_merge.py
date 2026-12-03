@@ -346,7 +346,12 @@ def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: st
     pr["_reviews"] = gh(f"/repos/{repo}/pulls/{n}/reviews?per_page=100") or []
     files = gh(f"/repos/{repo}/pulls/{n}/files?per_page=100") or []
     runs = (gh(f"/repos/{repo}/commits/{pr['head']['sha']}/check-runs?per_page=100") or {}).get("check_runs", [])
-    statuses = (gh(f"/repos/{repo}/commits/{pr['head']['sha']}/status") or {}).get("statuses", [])
+    try:
+        statuses = (gh(f"/repos/{repo}/commits/{pr['head']['sha']}/status") or {}).get("statuses", [])
+    except RuntimeError as exc:
+        if "403" not in str(exc):
+            raise
+        statuses = []  # status endpoint not readable with this token; check runs remain the gate
     ok, why, _ = evaluate(pr, files, runs, statuses, cfg, default_branch, base_tip_date, alerts)
     sec = is_security(pr, alerts)
     print(f"#{n} {pr['title'][:70]} -> {'MERGE' if ok else 'skip'} ({'; '.join(why)}) security={sec}")
