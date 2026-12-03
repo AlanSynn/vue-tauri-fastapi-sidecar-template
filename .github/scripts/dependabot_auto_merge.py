@@ -241,6 +241,8 @@ def evaluate(pr: dict, files: list[dict], runs: list[dict], statuses: list[dict]
             return False, [f"commit status {s.get('context')!r} {s.get('state')}"], False
     if not mine and has_ci and ("minor" in levels or (is_actions_pr and "major" in levels)):
         return False, ["no CI evidence on head for a minor/major update"], False
+    if not mine and not has_ci and "minor" in levels and not sec:
+        return False, ["minor update without CI evidence (no CI configured)"], False
     if not mine and not has_ci and is_actions_pr and "major" in levels:
         return False, ["major action update without CI"], False
     if not mine and has_ci and not cfg["allow_patch_no_ci"] and "patch" in levels:
