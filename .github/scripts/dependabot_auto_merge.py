@@ -451,7 +451,7 @@ def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: st
     ci_failed = any(("check " in w and "failure" in w) or ("required check" in w and ("failure" in w or "cancelled" in w)) for w in why)
     policy_blocked_security = sec and not any("pending" in w or "missing" in w for w in why)
     if cfg["mention"] and (ci_failed or policy_blocked_security) and "author" not in " ".join(why):
-        if previously_decided(repo, pr["title"]):
+        if previously_decided(repo, pr["title"], package_names(pr)):
             # The same update was already closed by policy (or merged) recently: Dependabot re-proposes it every
             # run. Close it quietly instead of creating a new tracking issue every month.
             try:
@@ -466,20 +466,23 @@ def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: st
     return False
 
 
-def previously_decided(repo: str, title: str) -> bool:
-    """True when a pull request with the same title (by Dependabot) was closed or merged in the last 180 days."""
+def previously_decided(repo: str, title: str, packages: set[str] | None = None) -> bool:
+    """True when Dependabot already proposed the same update (same title, or a closed PR mentioning one of the
+    same packages) within the last 180 days and it was closed or merged -- i.e. a human/policy decision exists."""
     try:
         import datetime as _dt
         since = (_dt.datetime.utcnow() - _dt.timedelta(days=180)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        for state in ("closed",):
-            prs = gh(f"/repos/{repo}/pulls?state={state}&sort=updated&direction=desc&per_page=50") or []
-            for p in prs:
-                if p.get("user", {}).get("login") != "dependabot[bot]":
-                    continue
-                if (p.get("closed_at") or "") < since:
-                    break
-                if p.get("title", "").strip() == title.strip():
-                    return True
+        prs = gh(f"/repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=50") or []
+        for p in prs:
+            if p.get("user", {}).get("login") != "dependabot[bot]":
+                continue
+            if (p.get("closed_at") or "") < since:
+                break
+            t = p.get("title", "")
+            if t.strip() == title.strip():
+                return True
+            if packages and any(pk and pk in t for pk in packages):
+                return True
     except Exception:  # noqa: BLE001
         return False
     return False
