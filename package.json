@@ -25,7 +25,7 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-shell": "^2.6.0",
-    "@types/node": "22.19.0",
+    "@types/node": "26.6.11",
     "concurrently": "^8.2.2",
     "typescript": "5.9.3",
     "vue": "^3.5.46",
