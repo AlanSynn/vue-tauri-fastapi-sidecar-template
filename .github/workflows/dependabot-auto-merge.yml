@@ -13,6 +13,10 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
     branches: [main]
+  workflow_run:
+    workflows: ["CI"]
+    branches: ["dependabot/**"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -30,10 +34,11 @@ concurrency:
 
 env:
   ALLOW_MINOR: "true"
+  ALLOW_MAJOR: "true"
   ALLOW_PATCH_NO_CI: "true"
-  CI_WORKFLOWS: '[]'
+  CI_WORKFLOWS: '["CI"]'
   CI_DISPATCH_WORKFLOW: ""
-  REQUIRED_CHECKS: '[]'
+  REQUIRED_CHECKS: '["Frontend build", "Sidecar build + smoke", "cargo check"]'
   DEPLOY_WORKFLOW: ""
   DEPLOY_INPUT: ""
   MERGE_METHOD: "squash"
