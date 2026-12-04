@@ -86,7 +86,7 @@ jobs:
           if [[ "${{ runner.os }}" == "Linux" ]]; then
             pnpm build:sidecar-linux
           elif [[ "${{ runner.os }}" == "macOS" ]]; then
-            pnpm build:sidecar-macos
+            pnpm build:sidecar-macos-all # both x86_64 and aarch64 sidecars for the universal build
           elif [[ "${{ runner.os }}" == "Windows" ]]; then
             pnpm build:sidecar-winos
           fi
