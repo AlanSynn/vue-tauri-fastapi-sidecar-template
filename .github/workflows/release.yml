@@ -1,11 +1,12 @@
-name: "Manual Tauri Release"
-
+name: "Tauri Release"
+# Builds the Tauri app for Linux/macOS/Windows and attaches the installers to a GitHub release.
+# Trigger: push a `v*` tag, or run manually with a tag name (draft by default).
 on:
   workflow_dispatch:
     inputs:
-      # tag_name:
-      #   description: "Tag name for the release"
-      #   required: true
+      tag:
+        description: "Tag name for the release (e.g. v0.1.0); created on publish"
+        required: true
       release_name:
         description: "Release title"
         required: true
@@ -16,30 +17,16 @@ on:
       release_notes:
         description: "Release notes"
         required: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
 
 jobs:
   # Tauri example workflow - https://v2.tauri.app/distribute/pipelines/github/
-  create_release:
-    name: Create GitHub Release
-    runs-on: ubuntu-latest
-    outputs:
-      release_upload_url: ${{ steps.create_release.outputs.upload_url }}
-    steps:
-      - name: Create a release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.event.inputs.ref || github.ref_name }}
-          release_name: ${{ github.event.inputs.release_name }}
-          body: ${{ github.event.inputs.release_notes }}
-          draft: ${{ github.event.inputs.release_type == 'draft' }} # not visible to the public
-          prerelease: ${{ github.event.inputs.release_type == 'private' }} # visible only to collaborators
-
   build:
     name: Build for ${{ matrix.os }} and Upload Artifacts
-    needs: create_release
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -50,28 +37,18 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0 # Fetch all history for proper Git submodule initialization
-          ref: ${{ github.event.inputs.ref || github.ref }} # checks out code you specify in github UI
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "22"
 
       # @TODO Cache the compiled python modules (not just the downloads)
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: "3.12"
-          cache: "pip"
-
-      - name: Set up pip for Python
-        shell: bash
-        run: |
-          python --version
-          pip --version || python -m ensurepip --upgrade
-          python -m pip install --upgrade pip
-
-      # Note, pnpm version should match whats in package.json
       - name: Install pnpm and dependencies
         shell: bash
         run: |
@@ -151,61 +128,31 @@ jobs:
           name: ${{ matrix.os }}-artifact
           path: ./artifacts/${{ matrix.os }}/${{ matrix.os }}-artifacts.zip # upload from
 
-  upload_assets:
-    name: Upload Assets to Release
-    needs: [build, create_release]
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Download Linux artifact
-        if: always()
-        uses: actions/download-artifact@v4
+      - name: Download build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: ubuntu-latest-artifact
-          path: ./artifacts/ubuntu
-
-      - name: Download macOS artifact
-        if: always()
-        uses: actions/download-artifact@v4
-        with:
-          name: macos-latest-artifact
-          path: ./artifacts/macos
-
-      - name: Download Windows artifact
-        if: always()
-        uses: actions/download-artifact@v4
-        with:
-          name: windows-latest-artifact
-          path: ./artifacts/windows
-
-      - name: Upload Linux asset archive
-        if: always()
-        uses: actions/upload-release-asset@v1
+          pattern: "*-artifact"
+          path: ./artifacts
+      - name: Rename assets
+        run: |
+          mv ./artifacts/ubuntu-latest-artifact/*ubuntu-latest-artifacts.zip "./artifacts/tauri-python-sidecar_${TAG}_linux-setup.zip" || true
+          mv ./artifacts/macos-latest-artifact/*macos-latest-artifacts.zip "./artifacts/tauri-python-sidecar_${TAG}_macos-setup.zip" || true
+          mv ./artifacts/windows-latest-artifact/*windows-latest-artifacts.zip "./artifacts/tauri-python-sidecar_${TAG}_windows-setup.zip" || true
+          ls -la ./artifacts
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+      - name: Create / update the release and upload assets
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          upload_url: ${{ needs.create_release.outputs.release_upload_url }}
-          asset_path: ./artifacts/ubuntu/ubuntu-latest-artifacts.zip # file location
-          asset_name: tauri-python-sidecar_${{ github.ref_name }}_linux-setup.zip # display name on release page (not file name)
-          asset_content_type: application/zip
-
-      - name: Upload macOS asset archive
-        if: always()
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ needs.create_release.outputs.release_upload_url }}
-          asset_path: ./artifacts/macos/macos-latest-artifacts.zip # file location
-          asset_name: tauri-python-sidecar_${{ github.ref_name }}_macos-setup.zip # display name on release page (not file name)
-          asset_content_type: application/zip
-
-      - name: Upload Windows asset archive
-        if: always()
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ needs.create_release.outputs.release_upload_url }}
-          asset_path: ./artifacts/windows/windows-latest-artifacts.zip # file location
-          asset_name: tauri-python-sidecar_${{ github.ref_name }}_windows-setup.zip # display name on release page (not file name)
-          asset_content_type: application/zip
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+          name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_name || github.ref_name }}
+          body: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_notes || '' }}
+          draft: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_type == 'draft' }}
+          prerelease: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_type == 'private' }}
+          files: ./artifacts/*.zip
