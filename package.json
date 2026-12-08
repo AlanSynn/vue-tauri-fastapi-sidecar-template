@@ -27,7 +27,7 @@
     "@tauri-apps/plugin-shell": "^2.6.0",
     "@types/node": "26.6.11",
     "concurrently": "^8.2.2",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vue": "^3.5.46",
     "vite": "^8.4.1"
   },
