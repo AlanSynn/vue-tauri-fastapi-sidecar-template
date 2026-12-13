@@ -242,9 +242,7 @@ def evaluate(pr: dict, files: list[dict], runs: list[dict], statuses: list[dict]
             # GitHub Actions majors (e.g. checkout v5 -> v6) are routine; CI is the gate.
             continue
         if lvl == "patch":
-            if semver(a)[0] == 0 and not sec:
-                return False, [f"0.x patch ({a}->{b}) excluded"], sec
-            continue
+            continue  # includes 0.x patch bumps (same minor), which are compatible by semver
         if lvl == "minor" and cfg["allow_minor"] and (semver(a)[0] != 0 or sec):
             # 0.x minors are allowed only for grouped SECURITY updates (CI must be green; majors are ignored anyway).
             continue
@@ -412,6 +410,17 @@ def evaluate_and_act(pr: dict, cfg: dict, default_branch: str, base_tip_date: st
             print("   deploy:", dispatch_deploy(repo, cfg, default_branch, files))
         resolve_tracking_issue(repo, pr["html_url"])
         return True
+    blocked = [w for w in why if w.startswith("update level") or "0.x" in w]
+    if blocked and not sec:
+        # Never eligible under the policy (majors are ignored on purpose, 0.x minors are breaking). Leave it open and
+        # Dependabot re-pushes it on every run, re-triggering CI (private minutes) for nothing: close it quietly.
+        try:
+            gh(f"/repos/{repo}/issues/{n}/comments", method="POST", body={"body": "Closed automatically by the maintenance policy: " + "; ".join(blocked) + ". This bump is deliberately not merged automatically (major/0.x). Dependabot will propose it again if a newer version appears; do the upgrade deliberately if you want it."})
+            gh(f"/repos/{repo}/pulls/{n}", method="PATCH", body={"state": "closed"})
+            print("   policy-blocked (never eligible) -> closed quietly")
+        except Exception as exc:  # noqa: BLE001
+            print(f"   quiet close failed: {exc}")
+        return False
     if any("moved after" in w for w in why) and pr.get("mergeable") is True:
         # Dependabot only rebases on conflict, so the CI result would stay stale forever.  Re-run CI on the PR
         # head ourselves: a workflow_dispatch issued by GITHUB_TOKEN runs without approval (unlike a push to the
