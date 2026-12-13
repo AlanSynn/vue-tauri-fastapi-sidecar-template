@@ -28,9 +28,9 @@ permissions:
   checks: read             # read check runs on private repositories
   statuses: read           # read commit statuses on private repositories
 
-concurrency:
-  group: dependabot-auto-merge
-  cancel-in-progress: false
+# No concurrency group on purpose: with one group, a burst of completed CI runs cancelled the queued
+# evaluations (observed), leaving PRs unmerged until the next event. Runs are ~20 s and the merge API
+# is guarded by the expected head SHA, so parallel evaluations are safe.
 
 env:
   ALLOW_MINOR: "true"

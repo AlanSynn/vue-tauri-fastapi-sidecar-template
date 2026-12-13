@@ -485,6 +485,10 @@ def previously_decided(repo: str, title: str, packages: set[str] | None = None) 
                 return True
             if packages and any(pk and pk in t for pk in packages):
                 return True
+            # Grouped security PRs ("... the security group across N directories ...") list no package names in the
+            # title: a closed security-group PR for the same directories already represents the decision.
+            if "security group" in title.lower() and "security group" in t.lower():
+                return True
     except Exception:  # noqa: BLE001
         return False
     return False
