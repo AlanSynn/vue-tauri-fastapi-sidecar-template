@@ -25,17 +25,17 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-shell": "^2.6.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "concurrently": "^8.2.2",
     "typescript": "7.0.2",
     "vue": "^3.5.47",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/cors": "^2.8.19",
     "@vitejs/plugin-vue": "^6.1.1",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   },
   "engines": {
     "node": ">=20.19"
